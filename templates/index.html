@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Phishing URL Detector</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f0f4f8;
+      min-height: 100vh;
+      color: #1a202c;
+    }
+
+    /* ── Navbar ── */
+    nav {
+      background: #1a202c;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+    .nav-brand { color: #fff; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .nav-badge { background: #3182ce; color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 99px; }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+      padding: 3rem 1rem 4rem;
+      text-align: center;
+      color: #fff;
+    }
+    .hero h1 { font-size: 2rem; font-weight: 600; margin-bottom: 0.5rem; }
+    .hero p { color: #a0aec0; font-size: 15px; margin-bottom: 2rem; }
+
+    /* ── Search Box ── */
+    .search-wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      display: flex;
+      gap: 8px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 8px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.2);
+    }
+    .search-wrap input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 14px;
+      padding: 8px 12px;
+      color: #1a202c;
+      font-family: 'Inter', sans-serif;
+      background: transparent;
+    }
+    .search-wrap button {
+      background: #3182ce;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 22px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: background 0.15s;
+      white-space: nowrap;
+    }
+    .search-wrap button:hover { background: #2b6cb0; }
+    .search-wrap button:disabled { background: #90cdf4; cursor: not-allowed; }
+
+    /* ── Main Container ── */
+    .container { max-width: 780px; margin: -2rem auto 3rem; padding: 0 1rem; }
+
+    /* ── Stats ── */
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 1.5rem; }
+    .stat-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .stat-num { font-size: 26px; font-weight: 600; }
+    .stat-lbl { font-size: 12px; color: #718096; margin-top: 2px; }
+
+    /* ── Example Chips ── */
+    .examples-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1rem 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 1.5rem;
+    }
+    .examples-label { font-size: 13px; color: #718096; margin-bottom: 10px; font-weight: 500; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 12px; padding: 5px 12px;
+      border-radius: 99px; cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      border: 1px solid; transition: opacity 0.15s;
+    }
+    .chip:hover { opacity: 0.75; }
+    .chip.safe { background: #f0fff4; color: #276749; border-color: #9ae6b4; }
+    .chip.danger { background: #fff5f5; color: #9b2c2c; border-color: #feb2b2; }
+
+    /* ── Loading ── */
+    .loading {
+      display: none;
+      background: #fff;
+      border-radius: 12px;
+      padding: 2rem;
+      text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 1.5rem;
+    }
+    .loading.show { display: block; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #3182ce;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 1rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Result Card ── */
+    .result-card {
+      display: none;
+      background: #fff;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      margin-bottom: 1.5rem;
+    }
+    .result-card.show { display: block; }
+    .result-header { padding: 1.5rem; display: flex; align-items: center; gap: 16px; }
+    .result-header.safe { background: #f0fff4; border-bottom: 2px solid #9ae6b4; }
+    .result-header.warning { background: #fffaf0; border-bottom: 2px solid #fbd38d; }
+    .result-header.danger { background: #fff5f5; border-bottom: 2px solid #feb2b2; }
+    .verdict-icon { font-size: 2.5rem; }
+    .verdict-title { font-size: 18px; font-weight: 600; }
+    .verdict-title.safe { color: #276749; }
+    .verdict-title.warning { color: #744210; }
+    .verdict-title.danger { color: #9b2c2c; }
+    .verdict-url { font-size: 12px; color: #718096; font-family: monospace; margin-top: 4px; word-break: break-all; }
+    .verdict-time { font-size: 11px; color: #a0aec0; margin-top: 2px; }
+
+    /* ── Score Bar ── */
+    .score-section { padding: 1.25rem 1.5rem; border-bottom: 1px solid #f0f4f8; }
+    .score-top { display: flex; justify-content: space-between; font-size: 13px; color: #718096; margin-bottom: 8px; }
+    .score-top span:last-child { font-weight: 600; color: #1a202c; }
+    .bar-bg { height: 10px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.7s ease; }
+
+    /* ── Checks Grid ── */
+    .checks-section { padding: 1.25rem 1.5rem; border-bottom: 1px solid #f0f4f8; }
+    .checks-title { font-size: 13px; font-weight: 500; color: #718096; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .checks-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .check-item { background: #f7fafc; border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+    .check-ico { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+    .check-ico.pass { color: #38a169; }
+    .check-ico.fail { color: #e53e3e; }
+    .check-ico.warn { color: #d69e2e; }
+    .check-label { font-size: 13px; font-weight: 500; color: #2d3748; }
+    .check-detail { font-size: 11px; color: #718096; margin-top: 2px; }
+
+    /* ── Advice ── */
+    .advice-section { padding: 1.25rem 1.5rem; }
+    .advice-box { border-radius: 8px; padding: 12px 16px; font-size: 14px; line-height: 1.6; }
+    .advice-box.safe { background: #f0fff4; color: #276749; border-left: 4px solid #38a169; }
+    .advice-box.warning { background: #fffaf0; color: #744210; border-left: 4px solid #d69e2e; }
+    .advice-box.danger { background: #fff5f5; color: #9b2c2c; border-left: 4px solid #e53e3e; }
+
+    /* ── History ── */
+    .history-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 1.25rem;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .history-title { font-size: 14px; font-weight: 500; margin-bottom: 12px; color: #4a5568; }
+    .history-empty { font-size: 13px; color: #a0aec0; }
+    .history-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0; border-bottom: 1px solid #f0f4f8; cursor: pointer;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-item:hover { opacity: 0.75; }
+    .history-url { font-size: 13px; font-family: monospace; color: #2d3748; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .badge { font-size: 11px; padding: 2px 10px; border-radius: 99px; font-weight: 500; flex-shrink: 0; margin-left: 8px; }
+    .badge.safe { background: #f0fff4; color: #276749; }
+    .badge.warning { background: #fffaf0; color: #744210; }
+    .badge.danger { background: #fff5f5; color: #9b2c2c; }
+
+    /* ── Footer ── */
+    footer { text-align: center; padding: 2rem; font-size: 12px; color: #a0aec0; }
+
+    @media (max-width: 520px) {
+      .checks-grid { grid-template-columns: 1fr; }
+      .stats-row { grid-template-columns: 1fr; }
+      .hero h1 { font-size: 1.5rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-brand">
+    🛡️ Phishing Detector
+    <span class="nav-badge">AI Powered</span>
+  </div>
+  <span style="color:#a0aec0;font-size:13px;">KIIT University — SCA</span>
+</nav>
+
+<div class="hero">
+  <h1>🔍 AI-Based Phishing URL Detector</h1>
+  <p>Paste any URL below to instantly check if it's safe or a phishing attempt</p>
+  <div class="search-wrap">
+    <input type="text" id="urlInput" placeholder="Enter URL e.g. https://example.com" />
+    <button id="scanBtn" onclick="scanURL()">🔎 Scan URL</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-num" id="totalScanned" style="color:#3182ce">0</div>
+      <div class="stat-lbl">URLs Scanned</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="totalDanger" style="color:#e53e3e">0</div>
+      <div class="stat-lbl">Threats Found</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" id="totalSafe" style="color:#38a169">0</div>
+      <div class="stat-lbl">Safe URLs</div>
+    </div>
+  </div>
+
+  <!-- Example Chips -->
+  <div class="examples-card">
+    <div class="examples-label">⚡ Quick Test Examples</div>
+    <div class="chips">
+      <span class="chip safe" onclick="quickScan('https://www.google.com')">✅ google.com</span>
+      <span class="chip safe" onclick="quickScan('https://www.kiit.ac.in')">✅ kiit.ac.in</span>
+      <span class="chip safe" onclick="quickScan('https://www.github.com')">✅ github.com</span>
+      <span class="chip danger" onclick="quickScan('http://paypa1-secure-login.tk/verify')">🚨 paypa1 phishing</span>
+      <span class="chip danger" onclick="quickScan('http://192.168.1.1/bank-login?id=verify')">🚨 IP phishing</span>
+      <span class="chip danger" onclick="quickScan('http://amazon-security-alert.xyz/account')">🚨 amazon fake</span>
+      <span class="chip danger" onclick="quickScan('http://sbi-bank-update.ru/login.php')">🚨 SBI phishing</span>
+      <span class="chip danger" onclick="quickScan('http://bit.ly/3xR9abc')">⚠️ URL shortener</span>
+    </div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="loading">
+    <div class="spinner"></div>
+    <p style="color:#718096;font-size:14px;">Analyzing URL for phishing indicators...</p>
+  </div>
+
+  <!-- Result -->
+  <div class="result-card" id="resultCard">
+    <div class="result-header" id="resultHeader">
+      <div class="verdict-icon" id="verdictIcon"></div>
+      <div>
+        <div class="verdict-title" id="verdictTitle"></div>
+        <div class="verdict-url" id="verdictURL"></div>
+        <div class="verdict-time" id="verdictTime"></div>
+      </div>
+    </div>
+
+    <div class="score-section">
+      <div class="score-top">
+        <span>Threat Score</span>
+        <span id="scoreNum"></span>
+      </div>
+      <div class="bar-bg">
+        <div class="bar-fill" id="barFill" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="checks-section">
+      <div class="checks-title">Security Checks</div>
+      <div class="checks-grid" id="checksGrid"></div>
+    </div>
+
+    <div class="advice-section">
+      <div class="advice-box" id="adviceBox"></div>
+    </div>
+  </div>
+
+  <!-- History -->
+  <div class="history-card">
+    <div class="history-title">📋 Scan History</div>
+    <div id="historyList"><div class="history-empty">No scans yet. Enter a URL above to get started.</div></div>
+  </div>
+
+</div>
+
+<footer>
+  Built for Summer Workshop 2026 — SCA, KIIT University &nbsp;|&nbsp; AI-Based Phishing Detection System
+</footer>
+
+<script>
+  let stats = { total: 0, danger: 0, safe: 0 };
+  let history = [];
+
+  document.getElementById('urlInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') scanURL();
+  });
+
+  function quickScan(url) {
+    document.getElementById('urlInput').value = url;
+    scanURL();
+  }
+
+  function scanURL() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) { alert('Please enter a URL to scan.'); return; }
+
+    document.getElementById('loading').classList.add('show');
+    document.getElementById('resultCard').classList.remove('show');
+    document.getElementById('scanBtn').disabled = true;
+
+    fetch('/scan', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('loading').classList.remove('show');
+      document.getElementById('scanBtn').disabled = false;
+      if (data.error) { alert(data.error); return; }
+      showResult(data);
+    })
+    .catch(() => {
+      document.getElementById('loading').classList.remove('show');
+      document.getElementById('scanBtn').disabled = false;
+      alert('Something went wrong. Please try again.');
+    });
+  }
+
+  function showResult(d) {
+    const v = d.verdict;
+    const icons = { safe: '✅', warning: '⚠️', danger: '🚨' };
+    const colors = { safe: '#38a169', warning: '#d69e2e', danger: '#e53e3e' };
+
+    document.getElementById('resultHeader').className = 'result-header ' + v;
+    document.getElementById('verdictIcon').textContent = icons[v];
+    document.getElementById('verdictTitle').className = 'verdict-title ' + v;
+    document.getElementById('verdictTitle').textContent = d.verdict_text;
+    document.getElementById('verdictURL').textContent = d.url.length > 70 ? d.url.slice(0, 70) + '...' : d.url;
+    document.getElementById('verdictTime').textContent = '🕐 Scanned at ' + d.scanned_at;
+    document.getElementById('scoreNum').textContent = d.score + ' / 100';
+    document.getElementById('barFill').style.width = d.score + '%';
+    document.getElementById('barFill').style.background = colors[v];
+
+    const grid = document.getElementById('checksGrid');
+    grid.innerHTML = '';
+    d.checks.forEach(c => {
+      const ico = c.status === 'pass' ? '✅' : c.status === 'fail' ? '❌' : '⚠️';
+      grid.innerHTML += `
+        <div class="check-item">
+          <span class="check-ico ${c.status}">${ico}</span>
+          <div>
+            <div class="check-label">${c.label}</div>
+            <div class="check-detail">${c.detail}</div>
+          </div>
+        </div>`;
+    });
+
+    const ab = document.getElementById('adviceBox');
+    ab.className = 'advice-box ' + v;
+    ab.innerHTML = d.advice;
+
+    document.getElementById('resultCard').classList.add('show');
+
+    // Update stats
+    stats.total++;
+    if (v === 'danger' || v === 'warning') stats.danger++;
+    else stats.safe++;
+    document.getElementById('totalScanned').textContent = stats.total;
+    document.getElementById('totalDanger').textContent = stats.danger;
+    document.getElementById('totalSafe').textContent = stats.safe;
+
+    // Add to history
+    history.unshift({ url: d.url, verdict: v, score: d.score });
+    if (history.length > 10) history.pop();
+    renderHistory();
+
+    document.getElementById('resultCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function renderHistory() {
+    const el = document.getElementById('historyList');
+    if (!history.length) {
+      el.innerHTML = '<div class="history-empty">No scans yet.</div>';
+      return;
+    }
+    el.innerHTML = history.map(h => `
+      <div class="history-item" onclick="quickScan('${h.url}')">
+        <span class="history-url">${h.url}</span>
+        <span class="badge ${h.verdict}">${h.verdict} (${h.score}/100)</span>
+      </div>`).join('');
+  }
+</script>
+
+</body>
+</html>
