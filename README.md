@@ -1,30 +1,4 @@
-# 🛡️ AI-Based Phishing URL Detector
-### Summer Workshop 2026 — SCA, KIIT University
 
----
-
-## 🚀 How to Run
-
-### Step 1 — Install Python
-Make sure Python 3.8+ is installed on your computer.
-Download from: https://www.python.org/downloads/
-
-### Step 2 — Install Flask
-Open terminal / command prompt and run:
-```
-pip install flask
-```
-
-### Step 3 — Run the App
-Navigate to this folder and run:
-```
-python app.py
-```
-
-### Step 4 — Open in Browser
-Go to: **http://127.0.0.1:5000**
-
----
 
 ## 🔍 What It Detects
 
